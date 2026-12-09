@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>HR Smart CV Extractor</title>
+<meta name="claude:search" content="HR tool that reads PDF résumés (Arabic and English, text or scanned) in the browser, extracts one row per candidate, lets you review and edit them in a table and exports a real XLSX file. Similar to an ATS résumé parser.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f6fa;--card:#fff;--ink:#14213d;--mut:#64708a;--navy:#0f2747;--grn:#2e9e6b;--bd:#dde3ee;--yel:#fff6c2}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0b1424;--card:#13203a;--ink:#e8edf7;--mut:#9aa8c4;--bd:#243556;--yel:#5a4e12;--navy:#1d3d70}}
+*{box-sizing:border-box}body{margin:0;font-family:Tajawal,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--navy);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}header h1 span{color:#6fd3a3}
+main{max-width:1280px;margin:auto;padding:16px}
+button,select,input{font:inherit}button{cursor:pointer;border:1px solid var(--bd);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:8px;transition:.15s}
+button:hover{border-color:var(--grn)}button.p{background:var(--grn);border-color:var(--grn);color:#fff;font-weight:700}button.d{color:#c0392b}button:disabled{opacity:.5;cursor:default}
+header button{background:transparent;color:#fff;border-color:#ffffff55}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px}.st b{font-size:26px;display:block;color:var(--grn)}.st small{color:var(--mut)}
+#drop{border:2px dashed var(--grn);background:var(--card);border-radius:14px;padding:26px;text-align:center;transition:.2s}#drop.on{background:#2e9e6b22;transform:scale(1.01)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-top:12px}
+.f{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--bd);font-size:14px;flex-wrap:wrap}.f:last-child{border:0}
+.bar{flex:1;min-width:90px;height:8px;background:var(--bd);border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--grn);transition:width .2s}
+.err{color:#c0392b}.ok{color:var(--grn)}
+.tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.tb input,.tb select{padding:7px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--ink)}
+.tw{overflow:auto;max-height:70vh;border:1px solid var(--bd);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:1100px;background:var(--card)}th{position:sticky;top:0;background:var(--navy);color:#fff;padding:9px;font-size:13px;cursor:pointer;white-space:nowrap}
+td{border-bottom:1px solid var(--bd);padding:6px 8px;font-size:13px;vertical-align:top;max-width:280px}td[contenteditable]:focus{outline:2px solid var(--grn)}td.w{background:var(--yel)}
+tr:hover td:not(.w){background:#2e9e6b12}
+#side{position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(440px,100%);background:var(--card);border-inline-end:1px solid var(--bd);padding:14px;overflow:auto;box-shadow:0 0 30px #0004;z-index:9}
+pre{white-space:pre-wrap;font:12px/1.6 Tajawal,monospace;background:var(--bg);padding:10px;border-radius:8px}
+[hidden]{display:none!important}.note{font-size:12px;color:var(--mut);margin-top:8px}
+</style>
+</head>
+<body>
+<header><h1>HR Smart <span>CV</span> Extractor</h1><div><button id="lg">English</button> <button id="clr" class="d" style="color:#ffb4a8"></button></div></header>
+<main>
+<div class="stats" id="stats"></div>
+<div id="drop"><p id="dt" style="font-size:18px;margin:0 0 10px"></p><button class="p" id="br"></button><input type="file" id="fi" accept="application/pdf" multiple hidden><p class="note" id="pn"></p></div>
+<div class="card" id="fl" hidden></div>
+<div class="card" id="dp" hidden></div>
+<div class="card" id="rs" hidden>
+<div class="tb"><input id="q"><select id="f_nat"></select><select id="f_city"></select><select id="f_degree"></select><select id="f_major"></select>
+<button id="add"></button><button id="del" class="d"></button><button id="exs"></button><button id="exa" class="p"></button></div>
+<div class="tw"><table><thead id="th"></thead><tbody id="tb"></tbody></table></div>
+<p class="note" id="rn"></p></div>
+</main>
+<aside id="side" hidden></aside>
+<script>
+const NA='غير مذكور';
+const D=s=>s.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
+const EM=/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
+const PH=/(?:\+|00)?\d[\d\s\-().]{7,17}\d/g;
+const HEAD=/^\s*(education|experience|work experience|professional experience|skills|technical skills|summary|profile|objective|languages|references|courses|projects|certifications|personal (?:information|details|data)|contact|المؤهلات?(?: العلمية)?|المؤهل العلمي|التعليم|الخبرات?(?: العملية)?|المهارات|الدورات|اللغات|نبذة|الهدف|المشاريع|البيانات الشخصية|معلومات (?:شخصية|الاتصال))\s*[:：]?\s*$/i;
+const TITLE=/resume|\bcv\b|curriculum|vitae|السيرة الذاتية|سيرة ذاتية/i;
+const UNI=/universit|college|institute|academy|جامعة|كلية|معهد/i;
+const INC=/expected|pursuing|in progress|currently|متوقع|جارٍ|جاري|يدرس|قيد الدراسة/i;
+const DG=[[/ph\.?d|doctorate|دكتوراه/i,'دكتوراه','PhD'],[/master|m\.?sc\b|\bmba\b|ماجستير/i,'ماجستير','Master'],[/bachelor|b\.?sc\b|\bb\.?a\b|بكالوريوس|ليسانس/i,'بكالوريوس','Bachelor'],[/diploma|دبلوم/i,'دبلوم','Diploma'],[/high school|secondary school|ثانوية/i,'ثانوية عامة','High School']];
+const CITIES=[['Riyadh','الرياض'],['Jeddah','جدة'],['Makkah','مكة'],['Mecca','مكة'],['Madinah','المدينة'],['Medina','المدينة'],['Dammam','الدمام'],['Khobar','الخبر'],['Dhahran','الظهران'],['Taif','الطائف'],['Tabuk','تبوك'],['Abha','أبها'],['Buraidah','بريدة'],['Hail','حائل'],['Jizan','جازان'],['Najran','نجران'],['Yanbu','ينبع'],['Jubail','الجبيل'],['Hofuf','الهفوف'],['Al Ahsa','الأحساء'],['Khamis Mushait','خميس مشيط'],['Cairo','القاهرة'],['Dubai','دبي'],['Amman','عمان']];
+const normPh=p=>{let s=p.replace(/[^\d+]/g,'');if(s.startsWith('00'))s='+'+s.slice(2);return s};
+function phones(t){return(D(t).match(PH)||[]).filter(p=>!/^(19|20)\d\d[\s\-]+(19|20)\d\d/.test(p.trim())).map(normPh).filter(p=>{const n=p.replace(/\D/g,'').length;return n>=9&&n<=15})}
+function contacts(t){return{e:new Set((D(t).match(EM)||[]).map(x=>x.toLowerCase())),p:new Set(phones(t).map(p=>p.replace(/\D/g,'').slice(-9)))}}
+function segment(pgs){const out=[];let cur=null;
+ pgs.forEach((t,i)=>{const c=contacts(t),top=t.split('\n').slice(0,6).join('\n'),has=c.e.size||c.p.size;let nw=!cur;
+  if(cur){const ch=cur.c.e.size||cur.c.p.size;if(has&&ch){const ov=[...c.e].some(x=>cur.c.e.has(x))||[...c.p].some(x=>cur.c.p.has(x));if(!ov)nw=true}}
+  if(nw){cur={pages:[],t:[],c:{e:new Set(),p:new Set()}};out.push(cur)}
+  cur.pages.push(i+1);cur.t.push(t);c.e.forEach(x=>cur.c.e.add(x));c.p.forEach(x=>cur.c.p.add(x))});
+ return out.map(s=>({pages:s.pages,text:s.t.join('\n')}))}
+function lab(t,l){const m=t.match(new RegExp('(?:^|\\n)\\s*[•\\-*]?\\s*(?:'+l+')\\s*[:：]\\s*([^\\n|•]{2,70})','i'));return m?m[1].trim():''}
+function sec(t,h){const r=[];let on=false;for(const x of t.split('\n')){if(HEAD.test(x)){on=new RegExp('^\\s*(?:'+h+')','i').test(x);continue}if(on&&x.trim())r.push(x.trim())}return r}
+function ext(raw){const t=D(raw),f=[],r={},L=t.split('\n');
+ const ar=(t.match(/[\u0600-\u06FF]/g)||[]).length>(t.match(/[A-Za-z]/g)||[]).length;
+ r.email=(t.match(EM)||[])[0]||NA;r.phone=phones(t)[0]||NA;
+ let n=lab(t,'الاسم(?: الكامل)?|full name|name'),fb=false;
+ if(!n){fb=true;for(const x of L.slice(0,10)){const s=x.trim(),w=s.split(/\s+/);if(TITLE.test(s)||/[\d@:]/.test(s)||w.length<2||w.length>5||s.length>40||!/^[\p{L}\s.'\-]+$/u.test(s)||HEAD.test(s))continue;n=s;break}}
+ r.name=n||NA;if(fb&&n)f.push('name');
+ let nat=lab(t,'الجنسية|nationality|citizenship').split(/\s{2,}|\s[-–|]\s/)[0].trim();r.nat=nat||NA;
+ const cv=lab(t,'مدينة الإقامة|مكان الإقامة|المدينة|السكن|العنوان|city|current location|location|residence|address|lives in');
+ r.city=NA;if(cv){const m=CITIES.find(c=>new RegExp(c[0]+'|'+c[1],'i').test(cv));if(m)r.city=/[\u0600-\u06FF]/.test(cv)||ar?m[1]:m[0];else{r.city=cv.split(/[,،]/)[0].trim().slice(0,30);f.push('city')}}
+ r.degree=r.major=r.univ=NA;let hit=null;
+ for(const d of DG){const i=L.findIndex(x=>d[0].test(x)&&!INC.test(x));if(i>=0){hit={d,i};break}}
+ if(hit){const{d,i}=hit;r.degree=ar?d[1]:d[2];const w=L.slice(Math.max(0,i-1),i+3);
+  let m;for(const x of w){if(m=x.match(/(?:major|specialization|specialty|field of study|تخصص|التخصص)\s*[:：\-]\s*([^,،|\n]{3,50})/i))break}
+  if(!m)m=L[i].match(/(?:bachelor|master|diploma)(?:'?s)?(?: degree)? of\s+(?!science\b|arts\b|engineering\b)([A-Za-z][A-Za-z &\/\-]{2,45})/i);
+  if(!m)m=L[i].match(/\bin\s+([A-Za-z][A-Za-z &\/\-]{2,45})/)||L[i].match(/(?:في|تخصص)\s+([^\n,،\-|]{3,40})/);
+  if(m)r.major=m[1].replace(/\s+(?:from|at|\d{4}).*$/i,'').trim();
+  const u=L.slice(Math.max(0,i-2),i+3).find(x=>UNI.test(x))||L.find(x=>UNI.test(x));
+  if(u){const p=u.split(/[,،|]|\s[-–]\s/).find(x=>UNI.test(x))||u;r.univ=p.replace(/[(\[]?\s*\d{4}.*$/,'').replace(/^.*?(?:from|at)\s+/i,'').replace(/^[•\-*\s]+/,'').trim()}}
+ const yl=L.find(x=>/(experience|خبرة)/i.test(x)&&/\d+\+?\s*(years?|yrs|سنوات|سنة|سنه)/i.test(x)),ym=yl&&yl.match(/(\d+)\+?\s*(years?|yrs|سنوات|سنة|سنه)/i);
+ const sk=sec(t,'skills|technical skills|المهارات').join(', ').split(/[,،•|·]/).map(x=>x.trim()).filter(x=>x&&x.length<35).slice(0,10);
+ const ex=sec(t,'experience|work experience|professional experience|الخبرات?|الخبرة').filter(x=>x.length>3&&!/^[•\-*]/.test(x)).slice(0,3).map(x=>x.replace(/\s*[\[(][^\])]*\d{4}[^\])]*[\])]/g,'').replace(/\s+/g,' ').slice(0,80));
+ const p=[];if(ym)p.push(ar?`خبرة ${ym[1]} سنوات`:`${ym[1]} years of experience`);
+ if(ex.length)p.push((ar?'الخبرات: ':'Experience: ')+ex.join('؛ '));if(sk.length)p.push((ar?'المهارات: ':'Skills: ')+sk.join(', '));
+ r.summary=p.length?p.join('. ').slice(0,500):NA;
+ for(const k of['name','nat','phone','email','city','degree','major','univ','summary'])if(r[k]===NA&&!f.includes(k))f.push(k);
+ return{...r,flags:f}}
+function dups(rows){const g={},add=(k,id)=>{(g[k]=g[k]||new Set()).add(id)};
+ rows.forEach(r=>{if(r.email&&r.email!==NA)add('e'+r.email.toLowerCase(),r.id);if(r.phone&&r.phone!==NA)add('p'+r.phone.replace(/\D/g,'').slice(-9),r.id)});
+ const seen=new Set(),out=[];Object.values(g).filter(s=>s.size>1).forEach(s=>{const a=[...s].sort(),k=a.join();if(!seen.has(k)){seen.add(k);out.push(a)}});return out}
+
+
+const TX={ar:{dir:'rtl',other:'English',drop:'اسحب ملفات PDF هنا أو اختر الملفات',br:'اختيار ملفات',priv:'تتم المعالجة محليًا داخل متصفحك ولا تُرفع أي ملفات. لا يُحفظ شيء بعد إغلاق الصفحة. الاستخراج آلي بالقواعد وقد يحتاج مراجعة.',
+ s:['الملفات المرفوعة','المرشحون','سير تمت معالجتها','تحتاج مراجعة','مكررون'],cols:['#','الاسم الكامل','الجنسية','رقم الجوال','البريد الإلكتروني','مدينة الإقامة','المؤهل العلمي','التخصص','الجامعة أو المؤسسة التعليمية','ملخص الخبرة والمهارات'],
+ q:'بحث…',all:['كل الجنسيات','كل المدن','كل المؤهلات','كل التخصصات'],add:'+ مرشح',del:'حذف المحدد',exs:'تصدير المحدد',exa:'تصدير إلى Excel',clr:'مسح كل البيانات',retry:'إعادة المحاولة',
+ pw:'الملف محمي بكلمة مرور',bad:'الملف تالف أو ليس PDF صالحًا',noT:'لم يُستخرج نص (قد يلزم OCR وهو غير متاح هنا)',run:'جارٍ التحليل',ok:'تم',cands:'مرشح',note:'الخانات الصفراء ناقصة أو غير مؤكدة — عدّلها بالنقر مباشرة. اضغط على الرقم لعرض نص السيرة الأصلي.',
+ dup:'مرشحون مكررون (بريد أو جوال مطابق)',merge:'دمج',src:'نص السيرة المستخرج',cl:'إغلاق',warn:'تعذّر OCR لبعض الصفحات'},
+en:{dir:'ltr',other:'العربية',drop:'Drag PDF files here or choose files',br:'Choose files',priv:'Processing happens locally in your browser; no file is uploaded and nothing is stored after you close the page. Rule-based extraction may need review.',
+ s:['Uploaded files','Candidates','Processed CVs','Need review','Duplicates'],cols:['#','Full name','Nationality','Mobile','Email','City of residence','Qualification','Major','University / institution','Experience & skills summary'],
+ q:'Search…',all:['All nationalities','All cities','All qualifications','All majors'],add:'+ Candidate',del:'Delete selected',exs:'Export selected',exa:'Export to Excel',clr:'Clear all data',retry:'Retry',
+ pw:'File is password-protected',bad:'File is corrupted or not a valid PDF',noT:'No text extracted (OCR may be required and is unavailable here)',run:'Analyzing',ok:'Done',cands:'candidates',note:'Yellow cells are missing or uncertain — click to edit. Click the number to see the CV text.',
+ dup:'Duplicate candidates (same email or mobile)',merge:'Merge',src:'Extracted CV text',cl:'Close',warn:'OCR failed on some pages'}};
+const K=['name','nat','phone','email','city','degree','major','univ','summary'];
+const S={files:[],c:[],sel:new Set(),sort:null,dir:1,lang:'ar',open:null};let uid=0,fid=0;
+const $=i=>document.getElementById(i),T=()=>TX[S.lang],esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function lines(tc){const rows=[];tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3);let r=rows.find(r=>Math.abs(r.y-y)<=1);if(!r)rows.push(r={y,a:[]});r.a.push([it.transform[4],it.str])});
+ return rows.sort((a,b)=>b.y-a.y).map(r=>{const s=r.a.map(x=>x[1]).join(''),ar=(s.match(/[\u0600-\u06FF]/g)||[]).length>s.length/3;r.a.sort((x,y)=>ar?y[0]-x[0]:x[0]-y[0]);return r.a.map(x=>x[1]).join(' ').replace(/\s+/g,' ').trim()}).join('\n')}
+async function ocr(p,fr){try{if(!window.Tesseract)throw 0;const v=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return(await Tesseract.recognize(c,'ara+eng')).data.text}catch(e){fr.warn=1;return''}}
+async function proc(fr){fr.st='run';fr.err='';fr.warn=0;fr.pr=0;S.c=S.c.filter(c=>c.fid!==fr.id);paint();
+ try{const pdf=await pdfjsLib.getDocument({data:await fr.file.arrayBuffer()}).promise,pg=[];
+  for(let i=1;i<=pdf.numPages;i++){fr.pr=(i-1)/pdf.numPages;fr.cur=i+'/'+pdf.numPages;paint();const p=await pdf.getPage(i);let t=lines(await p.getTextContent());if(t.replace(/\s/g,'').length<40)t=await ocr(p,fr);pg.push(t);await tick()}
+  if(!pg.join('').trim()){fr.st='err';fr.err='noT';return}
+  const sg=segment(pg);sg.forEach(s=>S.c.push({id:++uid,fid:fr.id,file:fr.file.name,pages:s.pages,raw:s.text,...ext(s.text)}));fr.n=sg.length;fr.st='ok'}
+ catch(e){fr.st='err';fr.err=e.name==='PasswordException'?'pw':e.name==='InvalidPDFException'||e.name==='FormatError'?'bad':e.message}
+ finally{fr.pr=1;paint()}}
+async function addFiles(list){const n=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf').map(file=>({id:++fid,file,st:'wait'}));S.files.push(...n);paint();for(const f of n)await proc(f)}
+function rows(){const q=$('q').value.trim().toLowerCase(),fl=['nat','city','degree','major'].map(k=>[k,$('f_'+k).value]);
+ let r=S.c.filter(c=>(!q||K.some(k=>String(c[k]).toLowerCase().includes(q)))&&fl.every(([k,v])=>!v||c[k]===v));
+ if(S.sort)r=[...r].sort((a,b)=>String(a[S.sort]).localeCompare(String(b[S.sort]),'ar')*S.dir);return r}
+function opts(){['nat','city','degree','major'].forEach((k,i)=>{const s=$('f_'+k),v=s.value,u=[...new Set(S.c.map(c=>c[k]).filter(x=>x!==NA))].sort();s.innerHTML=`<option value="">${T().all[i]}</option>`+u.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')})}
+function paint(){const t=T(),dg=dups(S.c),dn=new Set(dg.flat());
+ document.documentElement.dir=t.dir;document.documentElement.lang=S.lang;$('lg').textContent=t.other;$('clr').textContent=t.clr;$('dt').textContent=t.drop;$('br').textContent=t.br;$('pn').textContent=t.priv;
+ const ok=S.files.filter(f=>f.st==='ok').length,rv=S.c.filter(c=>c.flags.length).length;
+ $('stats').innerHTML=[S.files.length,S.c.length,ok,rv,dn.size].map((v,i)=>`<div class="st"><b>${v}</b><small>${t.s[i]}</small></div>`).join('');
+ $('fl').hidden=!S.files.length;$('fl').innerHTML=S.files.map(f=>`<div class="f"><span style="flex:1;min-width:140px">${esc(f.file.name)}</span><div class="bar"><i style="width:${Math.round((f.pr||0)*100)}%"></i></div><span class="${f.st==='err'?'err':'ok'}">${f.st==='run'?t.run+' '+(f.cur||''):f.st==='ok'?t.ok+' · '+f.n+' '+t.cands+(f.warn?' ⚠ '+t.warn:''):f.st==='err'?esc(t[f.err]||f.err):'…'}</span>${f.st==='err'?`<button data-r="${f.id}">${t.retry}</button>`:''}</div>`).join('');
+ $('dp').hidden=!dg.length;$('dp').innerHTML=dg.length?`<b>${t.dup}</b>`+dg.map((g,i)=>`<div class="f"><span style="flex:1">${g.map(id=>esc((S.c.find(c=>c.id===id)||{}).name)).join(' ⇄ ')}</span><button data-m="${i}">${t.merge}</button></div>`).join(''):'';
+ $('rs').hidden=!S.c.length;$('q').placeholder=t.q;$('add').textContent=t.add;$('del').textContent=t.del;$('exs').textContent=t.exs;$('exa').textContent=t.exa;$('rn').textContent=t.note;$('del').disabled=$('exs').disabled=!S.sel.size;
+ $('th').innerHTML='<tr><th></th>'+t.cols.map((c,i)=>`<th data-s="${i?K[i-1]:''}">${c}${S.sort===K[i-1]?(S.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';opts();tbl();S.dg=dg}
+function tbl(){const R=rows();$('tb').innerHTML=R.map((c,i)=>`<tr><td><input type="checkbox" data-c="${c.id}"${S.sel.has(c.id)?' checked':''}></td><td><a href="#" data-v="${c.id}">${i+1}</a></td>`+K.map(k=>`<td dir="auto" contenteditable data-id="${c.id}" data-k="${k}"${c.flags.includes(k)?' class="w"':''}>${esc(c[k])}</td>`).join('')+'</tr>').join('')}
+async function save(blob,name){let d=null;try{d=window.claude&&await claude.use('downloads')}catch(e){}
+ if(d){try{await d.save({filename:name,data:blob})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)}}
+async function exp(list){if(!list.length)return;const t=TX.ar,wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Candidates',{views:[{state:'frozen',ySplit:1,rightToLeft:true}]});
+ const cols=['الرقم التسلسلي',...t.cols.slice(1)],w=[10,26,14,16,28,16,16,22,30,60];ws.columns=cols.map((h,i)=>({header:h,width:w[i]}));
+ const safe=v=>{v=String(v);return/^[=@]/.test(v)?' '+v:v};
+ list.forEach((c,i)=>{const r=ws.addRow([i+1,...K.map(k=>safe(c[k]))]);r.eachCell(x=>{x.alignment={wrapText:true,vertical:'top',horizontal:'right',readingOrder:'rtl'}});r.getCell(4).numFmt='@';
+  K.forEach((k,j)=>{if(c.flags.includes(k))r.getCell(j+2).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF6C2'}}})});
+ const h=ws.getRow(1);h.height=24;h.eachCell(x=>{x.font={bold:true,color:{argb:'FFFFFFFF'},name:'Tajawal'};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF0F2747'}};x.alignment={horizontal:'center',vertical:'middle',wrapText:true,readingOrder:'rtl'}});
+ ws.autoFilter={from:{row:1,column:1},to:{row:1,column:10}};
+ await save(new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'HR_Candidates_'+new Date().toISOString().slice(0,10)+'.xlsx')}
+function show(id){const c=S.c.find(x=>x.id===id);if(!c)return;$('side').hidden=false;$('side').innerHTML=`<button id="xs">${T().cl}</button><h3>${esc(c.name)}</h3><p class="note">${esc(c.file)} · p. ${c.pages[0]}–${c.pages[c.pages.length-1]}</p><b>${T().src}</b><pre dir="auto">${esc(c.raw)}</pre>`;$('xs').onclick=()=>$('side').hidden=true}
+function merge(g){const[k,...o]=g,a=S.c.find(c=>c.id===k);o.forEach(id=>{const b=S.c.find(c=>c.id===id);if(!b)return;K.forEach(f=>{if(a[f]===NA&&b[f]!==NA){a[f]=b[f];a.flags=a.flags.filter(x=>x!==f)}});S.c=S.c.filter(c=>c.id!==id);S.sel.delete(id)});paint()}
+$('br').onclick=()=>$('fi').click();$('fi').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+const dz=$('drop');['dragover','dragenter'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+$('lg').onclick=()=>{S.lang=S.lang==='ar'?'en':'ar';paint()};
+$('clr').onclick=()=>{if($('clr').dataset.a){S.files=[];S.c=[];S.sel.clear();$('side').hidden=true;$('clr').dataset.a='';paint()}else{$('clr').dataset.a=1;$('clr').textContent='✓ '+T().clr+'?';setTimeout(()=>{$('clr').dataset.a='';$('clr').textContent=T().clr},3000)}};
+['q','f_nat','f_city','f_degree','f_major'].forEach(i=>$(i).addEventListener('input',tbl));
+$('add').onclick=()=>{const c={id:++uid,fid:0,file:'—',pages:[0],raw:'',flags:[...K]};K.forEach(k=>c[k]=NA);S.c.push(c);paint()};
+$('del').onclick=()=>{S.c=S.c.filter(c=>!S.sel.has(c.id));S.sel.clear();paint()};
+$('exa').onclick=()=>exp(rows());$('exs').onclick=()=>exp(rows().filter(c=>S.sel.has(c.id)));
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset.r)proc(S.files.find(f=>f.id==t.dataset.r));if(t.dataset.m)merge(S.dg[t.dataset.m]);if(t.dataset.v){e.preventDefault();show(+t.dataset.v)}
+ if(t.dataset.c!==undefined&&t.type==='checkbox'){t.checked?S.sel.add(+t.dataset.c):S.sel.delete(+t.dataset.c);$('del').disabled=$('exs').disabled=!S.sel.size}
+ if(t.tagName==='TH'&&t.dataset.s){S.dir=S.sort===t.dataset.s?-S.dir:1;S.sort=t.dataset.s;paint()}});
+document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||!t.dataset.k)return;const c=S.c.find(x=>x.id==t.dataset.id),v=t.textContent.trim()||NA;if(c&&v!==c[t.dataset.k]){c[t.dataset.k]=v;c.flags=c.flags.filter(f=>f!==t.dataset.k)}t.classList.toggle('w',c.flags.includes(t.dataset.k)||v===NA);if(v===NA&&!c.flags.includes(t.dataset.k))c.flags.push(t.dataset.k);if(S.dgKey!==undefined)0;$('stats').children[3].querySelector('b').textContent=S.c.filter(x=>x.flags.length).length});
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+paint();
+</script>
+</body>
+</html>
