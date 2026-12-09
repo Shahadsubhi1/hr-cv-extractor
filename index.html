@@ -35,12 +35,13 @@ tr:hover td:not(.w){background:#2e9e6b12}
 #side{position:fixed;top:0;bottom:0;inset-inline-start:0;width:min(440px,100%);background:var(--card);border-inline-end:1px solid var(--bd);padding:14px;overflow:auto;box-shadow:0 0 30px #0004;z-index:9}
 pre{white-space:pre-wrap;font:12px/1.6 Tajawal,monospace;background:var(--bg);padding:10px;border-radius:8px}
 [hidden]{display:none!important}.note{font-size:12px;color:var(--mut);margin-top:8px}
+#md{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;z-index:20}#md>div{background:var(--card);padding:20px;border-radius:12px;max-width:380px;text-align:center}#md button{margin:6px}#sv{font-size:12px;opacity:.9;margin-inline-end:8px}.m{padding:10px 12px;border-radius:10px;margin-bottom:12px;background:var(--card);border:1px solid var(--bd)}.m.err{border-color:#c0392b;color:#c0392b}.m.ok,.m.warn{border-color:var(--grn)}
 </style>
 </head>
 <body>
-<header><h1>HR Smart <span>CV</span> Extractor</h1><div><button id="lg">English</button> <button id="clr" class="d" style="color:#ffb4a8"></button></div></header>
+<header><h1>HR Smart <span>CV</span> Extractor</h1><div><span id="sv"></span><button id="bk"></button> <button id="rt"></button><input type="file" id="ri" accept=".json,application/json" hidden> <button id="lg">English</button> <button id="clr" class="d" style="color:#ffb4a8"></button></div></header>
 <main>
-<div class="stats" id="stats"></div>
+<div class="m" id="ms" hidden></div><div class="stats" id="stats"></div>
 <div id="drop"><p id="dt" style="font-size:18px;margin:0 0 10px"></p><button class="p" id="br"></button><input type="file" id="fi" accept="application/pdf" multiple hidden><p class="note" id="pn"></p></div>
 <div class="card" id="fl" hidden></div>
 <div class="card" id="dp" hidden></div>
@@ -51,6 +52,7 @@ pre{white-space:pre-wrap;font:12px/1.6 Tajawal,monospace;background:var(--bg);pa
 <p class="note" id="rn"></p></div>
 </main>
 <aside id="side" hidden></aside>
+<div id="md" hidden><div><p id="mt"></p><button id="my" class="p"></button><button id="mn"></button></div></div>
 <script>
 const NA='غير مذكور';
 const D=s=>s.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
@@ -105,15 +107,15 @@ function dups(rows){const g={},add=(k,id)=>{(g[k]=g[k]||new Set()).add(id)};
 
 
 const TX={ar:{dir:'rtl',other:'English',drop:'اسحب ملفات PDF هنا أو اختر الملفات',br:'اختيار ملفات',priv:'تتم المعالجة محليًا داخل متصفحك ولا تُرفع أي ملفات. لا يُحفظ شيء بعد إغلاق الصفحة. الاستخراج آلي بالقواعد وقد يحتاج مراجعة.',
- s:['الملفات المرفوعة','المرشحون','سير تمت معالجتها','تحتاج مراجعة','مكررون'],cols:['#','الاسم الكامل','الجنسية','رقم الجوال','البريد الإلكتروني','مدينة الإقامة','المؤهل العلمي','التخصص','الجامعة أو المؤسسة التعليمية','ملخص الخبرة والمهارات'],
+ s:['الملفات المرفوعة','المرشحون','سير تمت معالجتها','تحتاج مراجعة','مكررون'],cols:['#','الاسم الكامل','الجنسية','رقم الجوال','البريد الإلكتروني','مدينة الإقامة','المؤهل العلمي','التخصص','الجامعة أو المؤسسة التعليمية','ملخص الخبرة والمهارات','تاريخ الرفع','السيرة الأصلية'],
  q:'بحث…',all:['كل الجنسيات','كل المدن','كل المؤهلات','كل التخصصات'],add:'+ مرشح',del:'حذف المحدد',exs:'تصدير المحدد',exa:'تصدير إلى Excel',clr:'مسح كل البيانات',retry:'إعادة المحاولة',
  pw:'الملف محمي بكلمة مرور',bad:'الملف تالف أو ليس PDF صالحًا',noT:'لم يُستخرج نص (قد يلزم OCR وهو غير متاح هنا)',run:'جارٍ التحليل',ok:'تم',cands:'مرشح',note:'الخانات الصفراء ناقصة أو غير مؤكدة — عدّلها بالنقر مباشرة. اضغط على الرقم لعرض نص السيرة الأصلي.',
- dup:'مرشحون مكررون (بريد أو جوال مطابق)',merge:'دمج',src:'نص السيرة المستخرج',cl:'إغلاق',warn:'تعذّر OCR لبعض الصفحات'},
+ dup:'مرشحون مكررون (بريد أو جوال مطابق)',merge:'دمج',src:'نص السيرة المستخرج',cl:'إغلاق',warn:'تعذّر OCR لبعض الصفحات',bk:'نسخة احتياطية',rt:'استعادة',dl:'تنزيل PDF',yes:'تأكيد',no:'إلغاء',sving:'جارٍ الحفظ',saved:'محفوظ تلقائيًا',lst:'آخر حفظ',sverr0:'فشل الحفظ',sverr:'تعذّر الحفظ التلقائي',full:'مساحة التخزين ممتلئة — أنشئ نسخة احتياطية واحذف ما لا تحتاجه ثم أعد المحاولة',pers1:'التخزين المستمر مفعّل',pers0:'التخزين المستمر غير مضمون: قد يمسح المتصفح البيانات عند امتلاء القرص',dupf:'# ملف مكرر تم تجاهله',dpx:'مرشح مكرر تم تجاهله',cdel:'حذف # مرشح نهائيًا؟',ccl:'سيتم حذف كل الملفات والبيانات نهائيًا من هذا المتصفح. متابعة؟',cmg:'دمج المكررين وحذف النسخ الزائدة؟',rst:'ستُستبدل البيانات الحالية بالنسخة الاحتياطية (# مرشح). متابعة؟',rsd:'تمت استعادة النسخة الاحتياطية',rbad:'ملف النسخة الاحتياطية غير صالح',nodb:'التخزين الدائم غير متاح في هذا المتصفح؛ تبقى البيانات حتى إغلاق الصفحة فقط',intr:'توقفت المعالجة قبل الاكتمال — أعد المحاولة',nopdf:'ملف PDF الأصلي غير متوفر'},
 en:{dir:'ltr',other:'العربية',drop:'Drag PDF files here or choose files',br:'Choose files',priv:'Processing happens locally in your browser; no file is uploaded and nothing is stored after you close the page. Rule-based extraction may need review.',
- s:['Uploaded files','Candidates','Processed CVs','Need review','Duplicates'],cols:['#','Full name','Nationality','Mobile','Email','City of residence','Qualification','Major','University / institution','Experience & skills summary'],
+ s:['Uploaded files','Candidates','Processed CVs','Need review','Duplicates'],cols:['#','Full name','Nationality','Mobile','Email','City of residence','Qualification','Major','University / institution','Experience & skills summary','Upload date','Original CV'],
  q:'Search…',all:['All nationalities','All cities','All qualifications','All majors'],add:'+ Candidate',del:'Delete selected',exs:'Export selected',exa:'Export to Excel',clr:'Clear all data',retry:'Retry',
  pw:'File is password-protected',bad:'File is corrupted or not a valid PDF',noT:'No text extracted (OCR may be required and is unavailable here)',run:'Analyzing',ok:'Done',cands:'candidates',note:'Yellow cells are missing or uncertain — click to edit. Click the number to see the CV text.',
- dup:'Duplicate candidates (same email or mobile)',merge:'Merge',src:'Extracted CV text',cl:'Close',warn:'OCR failed on some pages'}};
+ dup:'Duplicate candidates (same email or mobile)',merge:'Merge',src:'Extracted CV text',cl:'Close',warn:'OCR failed on some pages',bk:'Backup',rt:'Restore',dl:'Download PDF',yes:'Confirm',no:'Cancel',sving:'Saving',saved:'Auto-saved',lst:'last saved',sverr0:'Save failed',sverr:'Auto-save failed',full:'Storage is full — create a backup, delete what you no longer need, then retry',pers1:'Persistent storage granted',pers0:'Persistent storage not guaranteed: the browser may evict data when disk is low',dupf:'# duplicate file(s) ignored',dpx:'duplicate candidate(s) ignored',cdel:'Permanently delete # candidate(s)?',ccl:'All files and data will be permanently deleted from this browser. Continue?',cmg:'Merge duplicates and delete the extra copies?',rst:'Current data will be replaced by the backup (# candidates). Continue?',rsd:'Backup restored',rbad:'Invalid backup file',nodb:'Persistent storage is unavailable in this browser; data lasts until the page is closed',intr:'Processing was interrupted — retry',nopdf:'Original PDF not available'}};
 const K=['name','nat','phone','email','city','degree','major','univ','summary'];
 const S={files:[],c:[],sel:new Set(),sort:null,dir:1,lang:'ar',open:null};let uid=0,fid=0;
 const $=i=>document.getElementById(i),T=()=>TX[S.lang],esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -122,30 +124,34 @@ function lines(tc){const rows=[];tc.items.forEach(it=>{if(!it.str.trim())return;
  return rows.sort((a,b)=>b.y-a.y).map(r=>{const s=r.a.map(x=>x[1]).join(''),ar=(s.match(/[\u0600-\u06FF]/g)||[]).length>s.length/3;r.a.sort((x,y)=>ar?y[0]-x[0]:x[0]-y[0]);return r.a.map(x=>x[1]).join(' ').replace(/\s+/g,' ').trim()}).join('\n')}
 async function ocr(p,fr){try{if(!window.Tesseract)throw 0;const v=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return(await Tesseract.recognize(c,'ara+eng')).data.text}catch(e){fr.warn=1;return''}}
 async function proc(fr){fr.st='run';fr.err='';fr.warn=0;fr.pr=0;S.c=S.c.filter(c=>c.fid!==fr.id);paint();
- try{const pdf=await pdfjsLib.getDocument({data:await fr.file.arrayBuffer()}).promise,pg=[];
+ try{const pdf=await pdfjsLib.getDocument({data:await(await getBlob(fr)).arrayBuffer()}).promise,pg=[];
   for(let i=1;i<=pdf.numPages;i++){fr.pr=(i-1)/pdf.numPages;fr.cur=i+'/'+pdf.numPages;paint();const p=await pdf.getPage(i);let t=lines(await p.getTextContent());if(t.replace(/\s/g,'').length<40)t=await ocr(p,fr);pg.push(t);await tick()}
   if(!pg.join('').trim()){fr.st='err';fr.err='noT';return}
-  const sg=segment(pg);sg.forEach(s=>S.c.push({id:++uid,fid:fr.id,file:fr.file.name,pages:s.pages,raw:s.text,...ext(s.text)}));fr.n=sg.length;fr.st='ok'}
+  const sg=segment(pg);let dp=0;sg.forEach(s=>{const r=ext(s.text);if(isDup(r)){dp++;return}S.c.push({id:++uid,fid:fr.id,file:fr.file.name,pages:s.pages,raw:s.text,date:fr.date,...r})});fr.n=sg.length-dp;fr.dp=dp;fr.st='ok'}
  catch(e){fr.st='err';fr.err=e.name==='PasswordException'?'pw':e.name==='InvalidPDFException'||e.name==='FormatError'?'bad':e.message}
- finally{fr.pr=1;paint()}}
-async function addFiles(list){const n=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf').map(file=>({id:++fid,file,st:'wait'}));S.files.push(...n);paint();for(const f of n)await proc(f)}
+ finally{fr.pr=1;putFile(fr).catch(e=>setSv('err',e));paint()}}
+async function addFiles(list){const all=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'),n=[];let dp=0;
+ for(const file of all){let h;try{h=await hashOf(file)}catch(e){h=file.name+'|'+file.size+'|'+file.lastModified}
+  if(S.files.some(f=>f.hash===h)){dp++;continue}
+  const fr={id:++fid,file,hash:h,date:new Date().toISOString(),st:'wait'};S.files.push(fr);n.push(fr);try{await putFile(fr,file)}catch(e){setSv('err',e)}}
+ if(dp)msg(T().dupf.replace('#',dp),'warn');paint();for(const f of n)await proc(f)}
 function rows(){const q=$('q').value.trim().toLowerCase(),fl=['nat','city','degree','major'].map(k=>[k,$('f_'+k).value]);
  let r=S.c.filter(c=>(!q||K.some(k=>String(c[k]).toLowerCase().includes(q)))&&fl.every(([k,v])=>!v||c[k]===v));
  if(S.sort)r=[...r].sort((a,b)=>String(a[S.sort]).localeCompare(String(b[S.sort]),'ar')*S.dir);return r}
 function opts(){['nat','city','degree','major'].forEach((k,i)=>{const s=$('f_'+k),v=s.value,u=[...new Set(S.c.map(c=>c[k]).filter(x=>x!==NA))].sort();s.innerHTML=`<option value="">${T().all[i]}</option>`+u.map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('')})}
 function paint(){const t=T(),dg=dups(S.c),dn=new Set(dg.flat());
- document.documentElement.dir=t.dir;document.documentElement.lang=S.lang;$('lg').textContent=t.other;$('clr').textContent=t.clr;$('dt').textContent=t.drop;$('br').textContent=t.br;$('pn').textContent=t.priv;
+ document.documentElement.dir=t.dir;document.documentElement.lang=S.lang;$('lg').textContent=t.other;$('bk').textContent=t.bk;$('rt').textContent=t.rt;rsv();$('clr').textContent=t.clr;$('dt').textContent=t.drop;$('br').textContent=t.br;$('pn').textContent=t.priv;
  const ok=S.files.filter(f=>f.st==='ok').length,rv=S.c.filter(c=>c.flags.length).length;
  $('stats').innerHTML=[S.files.length,S.c.length,ok,rv,dn.size].map((v,i)=>`<div class="st"><b>${v}</b><small>${t.s[i]}</small></div>`).join('');
- $('fl').hidden=!S.files.length;$('fl').innerHTML=S.files.map(f=>`<div class="f"><span style="flex:1;min-width:140px">${esc(f.file.name)}</span><div class="bar"><i style="width:${Math.round((f.pr||0)*100)}%"></i></div><span class="${f.st==='err'?'err':'ok'}">${f.st==='run'?t.run+' '+(f.cur||''):f.st==='ok'?t.ok+' · '+f.n+' '+t.cands+(f.warn?' ⚠ '+t.warn:''):f.st==='err'?esc(t[f.err]||f.err):'…'}</span>${f.st==='err'?`<button data-r="${f.id}">${t.retry}</button>`:''}</div>`).join('');
+ $('fl').hidden=!S.files.length;$('fl').innerHTML=S.files.map(f=>`<div class="f"><span style="flex:1;min-width:140px">${esc(f.file.name)}</span><div class="bar"><i style="width:${Math.round((f.pr||0)*100)}%"></i></div><span class="${f.st==='err'?'err':'ok'}">${f.st==='run'?t.run+' '+(f.cur||''):f.st==='ok'?t.ok+' · '+f.n+' '+t.cands+(f.dp?' · '+f.dp+' '+t.dpx:'')+(f.warn?' ⚠ '+t.warn:''):f.st==='err'?esc(t[f.err]||f.err):'…'}</span>${f.st==='err'?`<button data-r="${f.id}">${t.retry}</button>`:''}</div>`).join('');
  $('dp').hidden=!dg.length;$('dp').innerHTML=dg.length?`<b>${t.dup}</b>`+dg.map((g,i)=>`<div class="f"><span style="flex:1">${g.map(id=>esc((S.c.find(c=>c.id===id)||{}).name)).join(' ⇄ ')}</span><button data-m="${i}">${t.merge}</button></div>`).join(''):'';
  $('rs').hidden=!S.c.length;$('q').placeholder=t.q;$('add').textContent=t.add;$('del').textContent=t.del;$('exs').textContent=t.exs;$('exa').textContent=t.exa;$('rn').textContent=t.note;$('del').disabled=$('exs').disabled=!S.sel.size;
- $('th').innerHTML='<tr><th></th>'+t.cols.map((c,i)=>`<th data-s="${i?K[i-1]:''}">${c}${S.sort===K[i-1]?(S.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';opts();tbl();S.dg=dg}
-function tbl(){const R=rows();$('tb').innerHTML=R.map((c,i)=>`<tr><td><input type="checkbox" data-c="${c.id}"${S.sel.has(c.id)?' checked':''}></td><td><a href="#" data-v="${c.id}">${i+1}</a></td>`+K.map(k=>`<td dir="auto" contenteditable data-id="${c.id}" data-k="${k}"${c.flags.includes(k)?' class="w"':''}>${esc(c[k])}</td>`).join('')+'</tr>').join('')}
+ $('th').innerHTML='<tr><th></th>'+t.cols.map((c,i)=>`<th data-s="${i&&i<10?K[i-1]:''}">${c}${S.sort===K[i-1]?(S.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';opts();tbl();S.dg=dg;if(S.ready)touch()}
+function tbl(){const R=rows();$('tb').innerHTML=R.map((c,i)=>`<tr><td><input type="checkbox" data-c="${c.id}"${S.sel.has(c.id)?' checked':''}></td><td><a href="#" data-v="${c.id}">${i+1}</a></td>`+K.map(k=>`<td dir="auto" contenteditable data-id="${c.id}" data-k="${k}"${c.flags.includes(k)?' class="w"':''}>${esc(c[k])}</td>`).join('')+`<td>${esc(fmt(c.date))}</td><td>${c.fid?`<button data-pv="${c.fid}" data-cid="${c.id}">👁</button> <button data-pd="${c.fid}">⬇</button>`:'—'}</td></tr>`).join('')}
 async function save(blob,name){let d=null;try{d=window.claude&&await claude.use('downloads')}catch(e){}
  if(d){try{await d.save({filename:name,data:blob})}catch(e){}}else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3)}}
 async function exp(list){if(!list.length)return;const t=TX.ar,wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Candidates',{views:[{state:'frozen',ySplit:1,rightToLeft:true}]});
- const cols=['الرقم التسلسلي',...t.cols.slice(1)],w=[10,26,14,16,28,16,16,22,30,60];ws.columns=cols.map((h,i)=>({header:h,width:w[i]}));
+ const cols=['الرقم التسلسلي',...t.cols.slice(1,10)],w=[10,26,14,16,28,16,16,22,30,60];ws.columns=cols.map((h,i)=>({header:h,width:w[i]}));
  const safe=v=>{v=String(v);return/^[=@]/.test(v)?' '+v:v};
  list.forEach((c,i)=>{const r=ws.addRow([i+1,...K.map(k=>safe(c[k]))]);r.eachCell(x=>{x.alignment={wrapText:true,vertical:'top',horizontal:'right',readingOrder:'rtl'}});r.getCell(4).numFmt='@';
   K.forEach((k,j)=>{if(c.flags.includes(k))r.getCell(j+2).fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFFFF6C2'}}})});
@@ -157,17 +163,54 @@ function merge(g){const[k,...o]=g,a=S.c.find(c=>c.id===k);o.forEach(id=>{const b
 $('br').onclick=()=>$('fi').click();$('fi').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 const dz=$('drop');['dragover','dragenter'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(v=>dz.addEventListener(v,e=>{e.preventDefault();dz.classList.remove('on')}));dz.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
 $('lg').onclick=()=>{S.lang=S.lang==='ar'?'en':'ar';paint()};
-$('clr').onclick=()=>{if($('clr').dataset.a){S.files=[];S.c=[];S.sel.clear();$('side').hidden=true;$('clr').dataset.a='';paint()}else{$('clr').dataset.a=1;$('clr').textContent='✓ '+T().clr+'?';setTimeout(()=>{$('clr').dataset.a='';$('clr').textContent=T().clr},3000)}};
+$('clr').onclick=clearAll;
 ['q','f_nat','f_city','f_degree','f_major'].forEach(i=>$(i).addEventListener('input',tbl));
-$('add').onclick=()=>{const c={id:++uid,fid:0,file:'—',pages:[0],raw:'',flags:[...K]};K.forEach(k=>c[k]=NA);S.c.push(c);paint()};
-$('del').onclick=()=>{S.c=S.c.filter(c=>!S.sel.has(c.id));S.sel.clear();paint()};
+$('add').onclick=()=>{const c={id:++uid,fid:0,file:'—',pages:[0],raw:'',date:new Date().toISOString(),flags:[...K]};K.forEach(k=>c[k]=NA);S.c.push(c);paint()};
+$('del').onclick=async()=>{if(!await ask(T().cdel.replace('#',S.sel.size)))return;S.c=S.c.filter(c=>!S.sel.has(c.id));S.sel.clear();paint()};
 $('exa').onclick=()=>exp(rows());$('exs').onclick=()=>exp(rows().filter(c=>S.sel.has(c.id)));
-document.addEventListener('click',e=>{const t=e.target;if(t.dataset.r)proc(S.files.find(f=>f.id==t.dataset.r));if(t.dataset.m)merge(S.dg[t.dataset.m]);if(t.dataset.v){e.preventDefault();show(+t.dataset.v)}
+document.addEventListener('click',e=>{const t=e.target;if(t.dataset.r)proc(S.files.find(f=>f.id==t.dataset.r));if(t.dataset.m){const g=S.dg[t.dataset.m];ask(T().cmg).then(y=>y&&merge(g))}if(t.dataset.pv)pv(t.dataset.pv,t.dataset.cid);if(t.dataset.pd)dlf(t.dataset.pd);if(t.dataset.v){e.preventDefault();show(+t.dataset.v)}
  if(t.dataset.c!==undefined&&t.type==='checkbox'){t.checked?S.sel.add(+t.dataset.c):S.sel.delete(+t.dataset.c);$('del').disabled=$('exs').disabled=!S.sel.size}
  if(t.tagName==='TH'&&t.dataset.s){S.dir=S.sort===t.dataset.s?-S.dir:1;S.sort=t.dataset.s;paint()}});
-document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||!t.dataset.k)return;const c=S.c.find(x=>x.id==t.dataset.id),v=t.textContent.trim()||NA;if(c&&v!==c[t.dataset.k]){c[t.dataset.k]=v;c.flags=c.flags.filter(f=>f!==t.dataset.k)}t.classList.toggle('w',c.flags.includes(t.dataset.k)||v===NA);if(v===NA&&!c.flags.includes(t.dataset.k))c.flags.push(t.dataset.k);if(S.dgKey!==undefined)0;$('stats').children[3].querySelector('b').textContent=S.c.filter(x=>x.flags.length).length});
+document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||!t.dataset.k)return;const c=S.c.find(x=>x.id==t.dataset.id),v=t.textContent.trim()||NA;if(c&&v!==c[t.dataset.k]){c[t.dataset.k]=v;c.flags=c.flags.filter(f=>f!==t.dataset.k)}t.classList.toggle('w',c.flags.includes(t.dataset.k)||v===NA);if(v===NA&&!c.flags.includes(t.dataset.k))c.flags.push(t.dataset.k);if(S.dgKey!==undefined)0;$('stats').children[3].querySelector('b').textContent=S.c.filter(x=>x.flags.length).length;touch()});
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-paint();
+/* ===== Persistence (IndexedDB) ===== */
+let DB=null,tm,mt;S.ready=false;
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('resc-cv',1);r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('files',{keyPath:'id'});d.createObjectStore('blobs');d.createObjectStore('cands',{keyPath:'id'})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=(st,mode,fn)=>new Promise((ok,no)=>{const t=DB.transaction(st,mode);let v;t.oncomplete=()=>ok(v&&v.result);t.onerror=t.onabort=()=>no(t.error||new Error('aborted'));try{v=fn(t)}catch(e){try{t.abort()}catch(x){}no(e)}});
+const meta=f=>({id:f.id,name:f.file.name,size:f.file.size||0,hash:f.hash,date:f.date,st:f.st,n:f.n||0,dp:f.dp||0,err:f.err||'',warn:f.warn||0});
+const putFile=(f,blob)=>DB&&!S.dead?tx(['files','blobs'],'readwrite',t=>{t.objectStore('files').put(meta(f));if(blob)t.objectStore('blobs').put(blob,f.id)}):Promise.resolve();
+const getBlob=async f=>f.file instanceof Blob?f.file:DB?await tx('blobs','readonly',t=>t.objectStore('blobs').get(f.id)):null;
+const hashOf=async f=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const d9=p=>String(p).replace(/\D/g,'').slice(-9);
+const isDup=r=>S.c.some(c=>(r.email!==NA&&c.email.toLowerCase()===r.email.toLowerCase())||(r.phone!==NA&&c.phone!==NA&&d9(c.phone)===d9(r.phone)));
+function fmt(d){return d?new Date(d).toLocaleString(S.lang==='ar'?'ar-SA-u-ca-gregory':'en-GB',{dateStyle:'short',timeStyle:'short'}):'—'}
+function msg(x,ty){const e=$('ms');e.hidden=false;e.className='m '+ty;e.textContent=x;clearTimeout(mt);if(ty!=='err')mt=setTimeout(()=>e.hidden=true,7000)}
+function rsv(){const t=T(),s=S.sv,e=$('sv');e.textContent=s==='ok'?'✓ '+t.saved+(S.last?' · '+t.lst+' '+S.last.toLocaleTimeString(S.lang==='ar'?'ar-SA-u-ca-gregory':'en-GB'):''):s==='err'?'⚠ '+t.sverr0:'… '+t.sving;e.title=S.pers?t.pers1:t.pers0}
+function setSv(s,e){S.sv=s;if(s==='err'){S.se=1;msg(e&&e.name==='QuotaExceededError'?T().full:(e&&e.message&&!e.name?e.message:T().sverr+(e&&e.message?': '+e.message:'')),'err')}rsv()}
+function touch(){clearTimeout(tm);tm=setTimeout(saveNow,500);if(S.sv!=='err'){S.sv='wait';rsv()}}
+async function saveNow(){if(!DB||S.dead||!S.ready)return;try{await tx('cands','readwrite',t=>{const s=t.objectStore('cands');s.clear();S.c.forEach(c=>s.put(c))});S.sv='ok';S.last=new Date();if(S.se){$('ms').hidden=true;S.se=0}rsv()}catch(e){setSv('err',e)}}
+function ask(m){return new Promise(r=>{const d=$('md');d.hidden=false;$('mt').textContent=m;$('my').textContent=T().yes;$('mn').textContent=T().no;const f=v=>{d.hidden=true;r(v)};$('my').onclick=()=>f(true);$('mn').onclick=()=>f(false)})}
+async function loadAll(){if(!window.indexedDB){S.dead=1;setSv('err',{message:T().nodb});S.ready=true;paint();return}
+ try{if(!DB)DB=await idb();const fs=await tx('files','readonly',t=>t.objectStore('files').getAll()),cs=await tx('cands','readonly',t=>t.objectStore('cands').getAll());
+  S.files=fs.map(m=>{const o=m.st==='ok'||m.st==='err';return{...m,file:{name:m.name,size:m.size},pr:1,st:o?m.st:'err',err:o?m.err:'intr'}});S.c=cs;S.sel.clear();fid=Math.max(0,...fs.map(f=>f.id));uid=Math.max(0,...cs.map(c=>c.id));S.sv='ok';
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(p=>{S.pers=p;rsv()}).catch(()=>{})}
+ catch(e){S.dead=1;setSv('err',e)}
+ S.ready=true;paint()}
+async function clearAll(){if(!await ask(T().ccl))return;try{clearTimeout(tm);if(DB&&!S.dead)await tx(['files','blobs','cands'],'readwrite',t=>['files','blobs','cands'].forEach(n=>t.objectStore(n).clear()))}catch(e){setSv('err',e);return}S.files=[];S.c=[];S.sel.clear();$('side').hidden=true;paint()}
+let pu=null;
+async function pv(fid,cid){const f=S.files.find(x=>x.id==fid),b=f&&await getBlob(f);if(!b){msg(T().nopdf,'err');return}if(pu)URL.revokeObjectURL(pu);pu=URL.createObjectURL(b);const c=S.c.find(x=>x.id==cid);$('side').hidden=false;$('side').innerHTML=`<button id="xs">${T().cl}</button> <button id="dl">${T().dl}</button><h3>${esc(f.file.name)}</h3><iframe src="${pu}#page=${c&&c.pages[0]||1}" style="width:100%;height:75vh;border:1px solid var(--bd);border-radius:8px"></iframe>`;$('xs').onclick=()=>$('side').hidden=true;$('dl').onclick=()=>save(b,f.file.name)}
+async function dlf(fid){const f=S.files.find(x=>x.id==fid),b=f&&await getBlob(f);if(!b){msg(T().nopdf,'err');return}save(b,f.file.name)}
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>no(r.error);r.readAsDataURL(b)});
+async function backup(){try{const files=[];for(const f of S.files){const b=await getBlob(f);files.push({...meta(f),data:b?await b64(b):null})}
+ await save(new Blob([JSON.stringify({app:'RESC-CV',v:1,at:new Date().toISOString(),files,cands:S.c})],{type:'application/json'}),'RESC-CV_Backup_'+new Date().toISOString().slice(0,10)+'.json')}catch(e){setSv('err',e)}}
+async function restore(file){if(!file)return;try{const o=JSON.parse(await file.text());if(o.app!=='RESC-CV'||!Array.isArray(o.files)||!Array.isArray(o.cands))throw 0;
+ if(!await ask(T().rst.replace('#',o.cands.length)))return;if(!DB||S.dead)throw 0;S.ready=false;clearTimeout(tm);
+ const bl=o.files.map(f=>f.data?new Blob([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],{type:'application/pdf'}):null);
+ await tx(['files','blobs','cands'],'readwrite',t=>{['files','blobs','cands'].forEach(n=>t.objectStore(n).clear());o.files.forEach((f,i)=>{const{data,...m}=f;t.objectStore('files').put(m);if(bl[i])t.objectStore('blobs').put(bl[i],m.id)});o.cands.forEach(c=>t.objectStore('cands').put(c))});
+ await loadAll();msg(T().rsd,'ok')}catch(e){S.ready=true;e&&e.name==='QuotaExceededError'?setSv('err',e):msg(T().rbad,'err')}}
+$('bk').onclick=backup;$('rt').onclick=()=>$('ri').click();$('ri').onchange=e=>{restore(e.target.files[0]);e.target.value=''};
+addEventListener('pagehide',()=>{clearTimeout(tm);saveNow()});
+paint();loadAll();
 </script>
 </body>
 </html>
