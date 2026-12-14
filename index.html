@@ -84,9 +84,9 @@ function sec(t,h){const r=[];let on=false;for(const x of t.split('\n')){if(HEAD.
 function ext(raw){const t=D(raw),f=[],r={},L=t.split('\n');
  const ar=(t.match(/[\u0600-\u06FF]/g)||[]).length>(t.match(/[A-Za-z]/g)||[]).length;
  r.email=(t.match(EM)||[])[0]||NA;r.phone=phones(t)[0]||NA;
- let n=lab(t,'الاسم(?: الكامل)?|full name|name'),fb=false;
- if(!n){fb=true;for(const x of L.slice(0,10)){const s=x.trim(),w=s.split(/\s+/);if(TITLE.test(s)||/[\d@:]/.test(s)||w.length<2||w.length>5||s.length>40||!/^[\p{L}\s.'\-]+$/u.test(s)||HEAD.test(s))continue;n=s;break}}
- r.name=n||NA;if(fb&&n)f.push('name');
+ let n=lab(t,'الاسم(?: الكامل)?|full name|name'),fb=false,ni=0;
+ if(!n){fb=true;for(let k=0;k<Math.min(10,L.length);k++){const x=L[k],s=x.trim(),w=s.split(/\s+/);if(TITLE.test(s)||/[\d@:]/.test(s)||w.length<2||w.length>5||s.length>40||!/^[\p{L}\s.'\-]+$/u.test(s)||HEAD.test(s))continue;n=s;ni=k;break}}
+ r.name=n||NA;if(fb&&n&&ni>1)f.push('name');
  let nat=lab(t,'الجنسية|nationality|citizenship').split(/\s{2,}|\s[-–|]\s/)[0].trim();r.nat=nat||NA;
  const cv=lab(t,'مدينة الإقامة|مكان الإقامة|المدينة|السكن|العنوان|city|current location|location|residence|address|lives in');
  r.city=NA;if(cv){const m=CITIES.find(c=>new RegExp(c[0]+'|'+ax(c[1]),'i').test(cv));if(m)r.city=/[\u0600-\u06FF]/.test(cv)||ar?m[1]:m[0];else{r.city=cv.split(/[,،]/)[0].trim().slice(0,30);f.push('city')}}
@@ -193,7 +193,9 @@ $('exa').onclick=()=>exp(rows());$('exs').onclick=()=>exp(rows().filter(c=>S.sel
 document.addEventListener('click',e=>{const t=e.target;if(t.dataset.r)proc(S.files.find(f=>f.id==t.dataset.r));if(t.dataset.m){const g=S.dg[t.dataset.m];ask(T().cmg).then(y=>y&&merge(g))}if(t.dataset.pv)pv(t.dataset.pv,t.dataset.cid);if(t.dataset.pd)dlf(t.dataset.pd);if(t.dataset.v){e.preventDefault();show(+t.dataset.v)}
  if(t.dataset.c!==undefined&&t.type==='checkbox'){t.checked?S.sel.add(+t.dataset.c):S.sel.delete(+t.dataset.c);$('del').disabled=$('exs').disabled=!S.sel.size}
  if(t.tagName==='TH'&&t.dataset.s){S.dir=S.sort===t.dataset.s?-S.dir:1;S.sort=t.dataset.s;paint()}});
-document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||!t.dataset.k)return;const c=S.c.find(x=>x.id==t.dataset.id),v=t.textContent.trim()||NA;if(c&&v!==c[t.dataset.k]){c[t.dataset.k]=v;c.flags=c.flags.filter(f=>f!==t.dataset.k)}t.classList.toggle('w',c.flags.includes(t.dataset.k)||v===NA);if(v===NA&&!c.flags.includes(t.dataset.k))c.flags.push(t.dataset.k);if(S.dgKey!==undefined)0;$('stats').children[3].querySelector('b').textContent=S.c.filter(x=>x.flags.length).length;touch()});
+document.addEventListener('focusout',e=>{const t=e.target;if(!t.dataset||!t.dataset.k)return;const c=S.c.find(x=>x.id==t.dataset.id);if(!c)return;const k=t.dataset.k,v=t.textContent.trim()||NA;c[k]=v;
+ if(v===NA){if(!c.flags.includes(k))c.flags.push(k)}else c.flags=c.flags.filter(f=>f!==k);
+ t.textContent=v;t.classList.toggle('w',c.flags.includes(k));$('stats').children[3].querySelector('b').textContent=S.c.filter(x=>x.flags.length).length;touch()});
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 /* ===== Persistence (IndexedDB) ===== */
 let DB=null,tm,mt;S.ready=false;
