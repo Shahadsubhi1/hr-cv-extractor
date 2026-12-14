@@ -55,26 +55,32 @@ pre{white-space:pre-wrap;font:12px/1.6 Tajawal,monospace;background:var(--bg);pa
 <div id="md" hidden><div><p id="mt"></p><button id="my" class="p"></button><button id="mn"></button></div></div>
 <script>
 const NA='غير مذكور';
-const D=s=>s.replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
+const AN=s=>s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u200E\u200F\u202A-\u202E]/g,'');
+const ax=s=>s.replace(/[اأإآ]/g,'[اأإآ]').replace(/[يى]/g,'[يى]').replace(/[ةه]/g,'[ةه]');
+const RX=r=>new RegExp(ax(r.source),r.flags);
+const D=s=>AN(s).replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/[۰-۹]/g,c=>c.charCodeAt(0)-1776);
 const EM=/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/g;
 const PH=/(?:\+|00)?\d[\d\s\-().]{7,17}\d/g;
-const HEAD=/^\s*(education|experience|work experience|professional experience|skills|technical skills|summary|profile|objective|languages|references|courses|projects|certifications|personal (?:information|details|data)|contact|المؤهلات?(?: العلمية)?|المؤهل العلمي|التعليم|الخبرات?(?: العملية)?|المهارات|الدورات|اللغات|نبذة|الهدف|المشاريع|البيانات الشخصية|معلومات (?:شخصية|الاتصال))\s*[:：]?\s*$/i;
-const TITLE=/resume|\bcv\b|curriculum|vitae|السيرة الذاتية|سيرة ذاتية/i;
-const UNI=/universit|college|institute|academy|جامعة|كلية|معهد/i;
-const INC=/expected|pursuing|in progress|currently|متوقع|جارٍ|جاري|يدرس|قيد الدراسة/i;
-const DG=[[/ph\.?d|doctorate|دكتوراه/i,'دكتوراه','PhD'],[/master|m\.?sc\b|\bmba\b|ماجستير/i,'ماجستير','Master'],[/bachelor|b\.?sc\b|\bb\.?a\b|بكالوريوس|ليسانس/i,'بكالوريوس','Bachelor'],[/diploma|دبلوم/i,'دبلوم','Diploma'],[/high school|secondary school|ثانوية/i,'ثانوية عامة','High School']];
+const HEAD=RX(/^\s*(education|experience|work experience|professional experience|skills|technical skills|summary|profile|objective|languages|references|courses|projects|certifications|personal (?:information|details|data)|contact|المؤهلات?(?: العلمية)?|المؤهل العلمي|التعليم|الخبرات?(?: العملية| المهنية)?|الملخص(?: الشخصي| المهني)?|المهارات|الدورات|اللغات|نبذة|الهدف|المشاريع|البيانات الشخصية|معلومات (?:شخصية|الاتصال))\s*[:：]?\s*$/i);
+const TITLE=RX(/resume|\bcv\b|curriculum|vitae|السيرة الذاتية|سيرة ذاتية/i);
+const UNI=RX(/universit|college|institute|academy|جامعة|كلية|معهد/i);
+const INC=RX(/expected|pursuing|in progress|currently|متوقع|جارٍ|جاري|يدرس|قيد الدراسة/i);
+const DG0=[[/ph\.?d|doctorate|دكتوراه/i,'دكتوراه','PhD'],[/master|m\.?sc\b|\bmba\b|ماجستير/i,'ماجستير','Master'],[/bachelor|b\.?sc\b|\bb\.?a\b|بكالوريوس|ليسانس/i,'بكالوريوس','Bachelor'],[/diploma|دبلوم/i,'دبلوم','Diploma'],[/high school|secondary school|ثانوية/i,'ثانوية عامة','High School']];
+const DG=DG0.map(d=>[RX(d[0]),d[1],d[2]]);
 const CITIES=[['Riyadh','الرياض'],['Jeddah','جدة'],['Makkah','مكة'],['Mecca','مكة'],['Madinah','المدينة'],['Medina','المدينة'],['Dammam','الدمام'],['Khobar','الخبر'],['Dhahran','الظهران'],['Taif','الطائف'],['Tabuk','تبوك'],['Abha','أبها'],['Buraidah','بريدة'],['Hail','حائل'],['Jizan','جازان'],['Najran','نجران'],['Yanbu','ينبع'],['Jubail','الجبيل'],['Hofuf','الهفوف'],['Al Ahsa','الأحساء'],['Khamis Mushait','خميس مشيط'],['Cairo','القاهرة'],['Dubai','دبي'],['Amman','عمان']];
 const normPh=p=>{let s=p.replace(/[^\d+]/g,'');if(s.startsWith('00'))s='+'+s.slice(2);return s};
 function phones(t){return(D(t).match(PH)||[]).filter(p=>!/^(19|20)\d\d[\s\-]+(19|20)\d\d/.test(p.trim())).map(normPh).filter(p=>{const n=p.replace(/\D/g,'').length;return n>=9&&n<=15})}
 function contacts(t){return{e:new Set((D(t).match(EM)||[]).map(x=>x.toLowerCase())),p:new Set(phones(t).map(p=>p.replace(/\D/g,'').slice(-9)))}}
 function segment(pgs){const out=[];let cur=null;
- pgs.forEach((t,i)=>{const c=contacts(t),top=t.split('\n').slice(0,6).join('\n'),has=c.e.size||c.p.size;let nw=!cur;
+ pgs.forEach((t,i)=>{const c=contacts(t),top=D(t).split('\n').slice(0,6).join('\n'),has=c.e.size||c.p.size;let nw=!cur;
   if(cur){const ch=cur.c.e.size||cur.c.p.size;if(has&&ch){const ov=[...c.e].some(x=>cur.c.e.has(x))||[...c.p].some(x=>cur.c.p.has(x));if(!ov)nw=true}}
   if(nw){cur={pages:[],t:[],c:{e:new Set(),p:new Set()}};out.push(cur)}
   cur.pages.push(i+1);cur.t.push(t);c.e.forEach(x=>cur.c.e.add(x));c.p.forEach(x=>cur.c.p.add(x))});
  return out.map(s=>({pages:s.pages,text:s.t.join('\n')}))}
-function lab(t,l){const m=t.match(new RegExp('(?:^|\\n)\\s*[•\\-*]?\\s*(?:'+l+')\\s*[:：]\\s*([^\\n|•]{2,70})','i'));return m?m[1].trim():''}
-function sec(t,h){const r=[];let on=false;for(const x of t.split('\n')){if(HEAD.test(x)){on=new RegExp('^\\s*(?:'+h+')','i').test(x);continue}if(on&&x.trim())r.push(x.trim())}return r}
+function lab(t,l){const p=l.split('|'),isA=x=>/[\u0600-\u06FF]/.test(x),A=p.filter(isA).join('|'),E=p.filter(x=>!isA(x)).join('|'),q=[];
+ if(A)q.push('(?:'+A+')(?:\\s*[:：]\\s*|\\s+)');if(E)q.push('(?:'+E+')\\s*[:：]\\s*');
+ const m=t.match(new RegExp(ax('(?:^|\\n)\\s*[•\\-*]?\\s*(?:'+q.join('|')+')([^\\n|•]{2,70})'),'i'));return m?m[1].trim():''}
+function sec(t,h){const r=[];let on=false;for(const x of t.split('\n')){if(HEAD.test(x)){on=new RegExp(ax('^\\s*(?:'+h+')'),'i').test(x);continue}if(on&&x.trim())r.push(x.trim())}return r}
 function ext(raw){const t=D(raw),f=[],r={},L=t.split('\n');
  const ar=(t.match(/[\u0600-\u06FF]/g)||[]).length>(t.match(/[A-Za-z]/g)||[]).length;
  r.email=(t.match(EM)||[])[0]||NA;r.phone=phones(t)[0]||NA;
@@ -83,20 +89,27 @@ function ext(raw){const t=D(raw),f=[],r={},L=t.split('\n');
  r.name=n||NA;if(fb&&n)f.push('name');
  let nat=lab(t,'الجنسية|nationality|citizenship').split(/\s{2,}|\s[-–|]\s/)[0].trim();r.nat=nat||NA;
  const cv=lab(t,'مدينة الإقامة|مكان الإقامة|المدينة|السكن|العنوان|city|current location|location|residence|address|lives in');
- r.city=NA;if(cv){const m=CITIES.find(c=>new RegExp(c[0]+'|'+c[1],'i').test(cv));if(m)r.city=/[\u0600-\u06FF]/.test(cv)||ar?m[1]:m[0];else{r.city=cv.split(/[,،]/)[0].trim().slice(0,30);f.push('city')}}
+ r.city=NA;if(cv){const m=CITIES.find(c=>new RegExp(c[0]+'|'+ax(c[1]),'i').test(cv));if(m)r.city=/[\u0600-\u06FF]/.test(cv)||ar?m[1]:m[0];else{r.city=cv.split(/[,،]/)[0].trim().slice(0,30);f.push('city')}}
+ if(r.city===NA){const cr=c=>new RegExp(c[0]+'|'+ax(c[1]),'i'),h=L.slice(0,8).find(x=>(/@/.test(x)||/\|/.test(x)||x.replace(/\D/g,'').length>=9)&&CITIES.some(c=>cr(c).test(x)));if(h){const m=CITIES.find(c=>cr(c).test(h));r.city=ar?m[1]:m[0];f.push('city')}}
  r.degree=r.major=r.univ=NA;let hit=null;
- for(const d of DG){const i=L.findIndex(x=>d[0].test(x)&&!INC.test(x));if(i>=0){hit={d,i};break}}
- if(hit){const{d,i}=hit;r.degree=ar?d[1]:d[2];const w=L.slice(Math.max(0,i-1),i+3);
-  let m;for(const x of w){if(m=x.match(/(?:major|specialization|specialty|field of study|تخصص|التخصص)\s*[:：\-]\s*([^,،|\n]{3,50})/i))break}
-  if(!m)m=L[i].match(/(?:bachelor|master|diploma)(?:'?s)?(?: degree)? of\s+(?!science\b|arts\b|engineering\b)([A-Za-z][A-Za-z &\/\-]{2,45})/i);
-  if(!m)m=L[i].match(/\bin\s+([A-Za-z][A-Za-z &\/\-]{2,45})/)||L[i].match(/(?:في|تخصص)\s+([^\n,،\-|]{3,40})/);
+ const E=sec(t,'education|academic qualifications?|المؤهلات?(?: العلمية)?|المؤهل العلمي|التعليم');let Lx=L;
+ for(const A of E.length?[E,L]:[L]){for(const d of DG){const i=A.findIndex(x=>d[0].test(x)&&!INC.test(x));if(i>=0){hit={d,i};Lx=A;break}}if(hit)break}
+ if(hit){const{d,i}=hit;r.degree=ar?d[1]:d[2];const w=Lx.slice(Math.max(0,i-1),i+3);
+  let m;for(const x of w){if(m=x.match(/(?:major|specialization|specialty|field of study)\s*[:：\-]\s*([^,،|\n]{3,50})/i))break}
+  if(!m)for(const x of w){if(m=x.match(RX(/(?:التخصص|تخصص)(?:\s*[:：\-]\s*|\s+)([^,،|\n]{3,50})/)))break}
+  if(!m)m=Lx[i].match(RX(/(?:بكالوريوس|ليسانس|ماجستير|دكتوراه|دبلوم(?: عالي)?)\s+(?:في\s+)?([^\n,،\-–—|(]{2,40}?)(?=\s+(?:من|جامعة|كلية|معهد)(?:\s|$)|\s*[-–—,،|(]|$)/));
+  if(!m)m=Lx[i].match(/(?:bachelor|master|diploma)(?:'?s)?(?: degree)? of\s+(?!science\b|arts\b|engineering\b)([A-Za-z][A-Za-z &\/\-]{2,45})/i);
+  if(!m)m=Lx[i].match(/\bin\s+([A-Za-z][A-Za-z &\/\-]{2,45})/)||Lx[i].match(RX(/(?:في|تخصص)\s+([^\n,،\-|]{3,40})/));
   if(m)r.major=m[1].replace(/\s+(?:from|at|\d{4}).*$/i,'').trim();
-  const u=L.slice(Math.max(0,i-2),i+3).find(x=>UNI.test(x))||L.find(x=>UNI.test(x));
-  if(u){const p=u.split(/[,،|]|\s[-–]\s/).find(x=>UNI.test(x))||u;r.univ=p.replace(/[(\[]?\s*\d{4}.*$/,'').replace(/^.*?(?:from|at)\s+/i,'').replace(/^[•\-*\s]+/,'').trim()}}
- const yl=L.find(x=>/(experience|خبرة)/i.test(x)&&/\d+\+?\s*(years?|yrs|سنوات|سنة|سنه)/i.test(x)),ym=yl&&yl.match(/(\d+)\+?\s*(years?|yrs|سنوات|سنة|سنه)/i);
+  const u=Lx.slice(Math.max(0,i-2),i+3).find(x=>UNI.test(x))||L.find(x=>UNI.test(x));
+  if(u){const p=u.split(/[,،|]|\s[-–]\s/).find(x=>UNI.test(x))||u;r.univ=p.replace(/[(\[]?\s*\d{4}.*$/,'').replace(/^.*?(?:from|at)\s+/i,'').replace(/^[•\-*\s]+/,'').replace(RX(/^(?:الجامعة|الكلية|المؤسسة التعليمية)\s+(?=جامعة|كلية|معهد)/),'').trim()}}
+ const yl=L.find(x=>/(experience|خبرة)/i.test(x)&&/\d+\+?\s*(years?|yrs|سنوات|سنة|سنه)/i.test(x)),NW={ثلاث:3,اربع:4,خمس:5,ست:6,سبع:7,ثمان:8,ثماني:8,تسع:9,عشر:10};
+ let ym=yl&&yl.match(/(\d+)\+?\s*(years?|yrs|سنوات|سنة|سنه)/i),mr=!!yl&&/تتجاوز|أكثر من|اكثر من|more than|over/i.test(yl);
+ if(!ym){const w=t.match(RX(/خبرة[^\n.]{0,40}?(?<![\u0600-\u06FF])(ثلاثة?|[أا]ربعة?|خمسة?|ستة?|سبعة?|ثمان(?:ي|ية)?|تسعة?|عشرة?)\s+سنوات/));
+  if(w){const k=w[1].replace(/[أإآ]/g,'ا').replace(/ة$/,'');if(NW[k]){ym=[w[0],NW[k]];mr=/تتجاوز|أكثر من|اكثر من/.test(w[0])}}}
  const sk=sec(t,'skills|technical skills|المهارات').join(', ').split(/[,،•|·]/).map(x=>x.trim()).filter(x=>x&&x.length<35).slice(0,10);
- const ex=sec(t,'experience|work experience|professional experience|الخبرات?|الخبرة').filter(x=>x.length>3&&!/^[•\-*]/.test(x)).slice(0,3).map(x=>x.replace(/\s*[\[(][^\])]*\d{4}[^\])]*[\])]/g,'').replace(/\s+/g,' ').slice(0,80));
- const p=[];if(ym)p.push(ar?`خبرة ${ym[1]} سنوات`:`${ym[1]} years of experience`);
+ const ex=sec(t,'experience|work experience|professional experience|الخبرات?|الخبرة').filter(x=>x.length>3&&!/^[•\-*]/.test(x)).map(x=>x.replace(/\s*[\[(][^\])]*\d{4}[^\])]*[\])]/g,'').replace(/\s+/g,' ').trim()).filter(x=>x.length>3&&x.length<=50&&!/[.。]$/.test(x)&&!/\b(19|20)\d{2}\b/.test(x)&&!RX(/^مدة/).test(x)).slice(0,4);
+ const p=[];if(ym)p.push(ar?`خبرة ${mr?'أكثر من ':''}${ym[1]} سنوات`:`${ym[1]} years of experience`);
  if(ex.length)p.push((ar?'الخبرات: ':'Experience: ')+ex.join('؛ '));if(sk.length)p.push((ar?'المهارات: ':'Skills: ')+sk.join(', '));
  r.summary=p.length?p.join('. ').slice(0,500):NA;
  for(const k of['name','nat','phone','email','city','degree','major','univ','summary'])if(r[k]===NA&&!f.includes(k))f.push(k);
@@ -105,6 +118,15 @@ function dups(rows){const g={},add=(k,id)=>{(g[k]=g[k]||new Set()).add(id)};
  rows.forEach(r=>{if(r.email&&r.email!==NA)add('e'+r.email.toLowerCase(),r.id);if(r.phone&&r.phone!==NA)add('p'+r.phone.replace(/\D/g,'').slice(-9),r.id)});
  const seen=new Set(),out=[];Object.values(g).filter(s=>s.size>1).forEach(s=>{const a=[...s].sort(),k=a.join();if(!seen.has(k)){seen.add(k);out.push(a)}});return out}
 
+function lines(tc){const its=tc.items.filter(i=>i.str!==''&&i.transform),ne=its.filter(i=>i.str.trim()),g=ne.length&&ne.filter(i=>i.str.trim().length===1).length/ne.length>.6,rows=[];
+ its.forEach(it=>{const y=Math.round(it.transform[5]/3);let r=rows.find(r=>Math.abs(r.y-y)<=1);if(!r)rows.push(r={y,a:[]});r.a.push(it)});
+ return rows.sort((a,b)=>b.y-a.y).map(r=>g?glyphLine(r.a):itemLine(r.a)).filter(x=>x).join('\n')}
+function itemLine(a){const b=a.filter(i=>AN(i.str).trim()).map(i=>[i.transform[4],AN(i.str)]),s=b.map(x=>x[1]).join(''),ar=(s.match(/[\u0600-\u06FF]/g)||[]).length>s.length/3;b.sort((x,y)=>ar?y[0]-x[0]:x[0]-y[0]);return b.map(x=>x[1]).join(' ').replace(/\s+/g,' ').trim()}
+function glyphLine(a){a=[...a].sort((x,y)=>x.transform[4]-y.transform[4]);let s='';
+ a.forEach((it,k)=>{if(k){const p=a[k-1],fs=Math.abs(it.transform[3])||10;if(!/\s$/.test(p.str)&&!/^\s/.test(it.str)&&it.transform[4]-(p.transform[4]+p.width)>.15*fs)s+=' '}s+=it.str});
+ const ar=(AN(s).match(/[\u0600-\u06FF]/g)||[]).length,la=(s.match(/[A-Za-z]/g)||[]).length;
+ if(ar>la)s=[...s].reverse().join('').replace(/[A-Za-z0-9]+(?:[ @._\-+\/:,%]+[A-Za-z0-9]+)*/g,m=>[...m].reverse().join(''));
+ return AN(s).replace(/\s+/g,' ').trim()}
 
 const TX={ar:{dir:'rtl',other:'English',drop:'اسحب ملفات PDF هنا أو اختر الملفات',br:'اختيار ملفات',priv:'تتم المعالجة محليًا داخل متصفحك ولا تُرفع أي ملفات. لا يُحفظ شيء بعد إغلاق الصفحة. الاستخراج آلي بالقواعد وقد يحتاج مراجعة.',
  s:['الملفات المرفوعة','المرشحون','سير تمت معالجتها','تحتاج مراجعة','مكررون'],cols:['#','الاسم الكامل','الجنسية','رقم الجوال','البريد الإلكتروني','مدينة الإقامة','المؤهل العلمي','التخصص','الجامعة أو المؤسسة التعليمية','ملخص الخبرة والمهارات','تاريخ الرفع','السيرة الأصلية'],
@@ -120,8 +142,6 @@ const K=['name','nat','phone','email','city','degree','major','univ','summary'];
 const S={files:[],c:[],sel:new Set(),sort:null,dir:1,lang:'ar',open:null};let uid=0,fid=0;
 const $=i=>document.getElementById(i),T=()=>TX[S.lang],esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const tick=()=>new Promise(r=>setTimeout(r,0));
-function lines(tc){const rows=[];tc.items.forEach(it=>{if(!it.str.trim())return;const y=Math.round(it.transform[5]/3);let r=rows.find(r=>Math.abs(r.y-y)<=1);if(!r)rows.push(r={y,a:[]});r.a.push([it.transform[4],it.str])});
- return rows.sort((a,b)=>b.y-a.y).map(r=>{const s=r.a.map(x=>x[1]).join(''),ar=(s.match(/[\u0600-\u06FF]/g)||[]).length>s.length/3;r.a.sort((x,y)=>ar?y[0]-x[0]:x[0]-y[0]);return r.a.map(x=>x[1]).join(' ').replace(/\s+/g,' ').trim()}).join('\n')}
 async function ocr(p,fr){try{if(!window.Tesseract)throw 0;const v=p.getViewport({scale:2}),c=document.createElement('canvas');c.width=v.width;c.height=v.height;await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return(await Tesseract.recognize(c,'ara+eng')).data.text}catch(e){fr.warn=1;return''}}
 async function proc(fr){fr.st='run';fr.err='';fr.warn=0;fr.pr=0;S.c=S.c.filter(c=>c.fid!==fr.id);paint();
  try{const pdf=await pdfjsLib.getDocument({data:await(await getBlob(fr)).arrayBuffer()}).promise,pg=[];
