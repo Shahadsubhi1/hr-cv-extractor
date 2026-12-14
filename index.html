@@ -152,7 +152,9 @@ async function proc(fr){fr.st='run';fr.err='';fr.warn=0;fr.pr=0;S.c=S.c.filter(c
  finally{fr.pr=1;putFile(fr).catch(e=>setSv('err',e));paint()}}
 async function addFiles(list){const all=[...list].filter(f=>/\.pdf$/i.test(f.name)||f.type==='application/pdf'),n=[];let dp=0;
  for(const file of all){let h;try{h=await hashOf(file)}catch(e){h=file.name+'|'+file.size+'|'+file.lastModified}
-  if(S.files.some(f=>f.hash===h)){dp++;continue}
+  const ex=S.files.find(f=>f.hash===h);
+  if(ex){if(ex.st==='run'||ex.st==='wait'||S.c.some(c=>c.fid===ex.id)){dp++;continue}
+   Object.assign(ex,{file,date:new Date().toISOString(),st:'wait',err:'',warn:0,dp:0,pr:0});n.push(ex);try{await putFile(ex,file)}catch(e){setSv('err',e)}continue}
   const fr={id:++fid,file,hash:h,date:new Date().toISOString(),st:'wait'};S.files.push(fr);n.push(fr);try{await putFile(fr,file)}catch(e){setSv('err',e)}}
  if(dp)msg(T().dupf.replace('#',dp),'warn');paint();for(const f of n)await proc(f)}
 function rows(){const q=$('q').value.trim().toLowerCase(),fl=['nat','city','degree','major'].map(k=>[k,$('f_'+k).value]);
@@ -163,7 +165,7 @@ function paint(){const t=T(),dg=dups(S.c),dn=new Set(dg.flat());
  document.documentElement.dir=t.dir;document.documentElement.lang=S.lang;$('lg').textContent=t.other;$('bk').textContent=t.bk;$('rt').textContent=t.rt;rsv();$('clr').textContent=t.clr;$('dt').textContent=t.drop;$('br').textContent=t.br;$('pn').textContent=t.priv;
  const ok=S.files.filter(f=>f.st==='ok').length,rv=S.c.filter(c=>c.flags.length).length;
  $('stats').innerHTML=[S.files.length,S.c.length,ok,rv,dn.size].map((v,i)=>`<div class="st"><b>${v}</b><small>${t.s[i]}</small></div>`).join('');
- $('fl').hidden=!S.files.length;$('fl').innerHTML=S.files.map(f=>`<div class="f"><span style="flex:1;min-width:140px">${esc(f.file.name)}</span><div class="bar"><i style="width:${Math.round((f.pr||0)*100)}%"></i></div><span class="${f.st==='err'?'err':'ok'}">${f.st==='run'?t.run+' '+(f.cur||''):f.st==='ok'?t.ok+' · '+f.n+' '+t.cands+(f.dp?' · '+f.dp+' '+t.dpx:'')+(f.warn?' ⚠ '+t.warn:''):f.st==='err'?esc(t[f.err]||f.err):'…'}</span>${f.st==='err'?`<button data-r="${f.id}">${t.retry}</button>`:''}</div>`).join('');
+ $('fl').hidden=!S.files.length;$('fl').innerHTML=S.files.map(f=>`<div class="f"><span style="flex:1;min-width:140px">${esc(f.file.name)}</span><div class="bar"><i style="width:${Math.round((f.pr||0)*100)}%"></i></div><span class="${f.st==='err'?'err':'ok'}">${f.st==='run'?t.run+' '+(f.cur||''):f.st==='ok'?t.ok+' · '+S.c.filter(c=>c.fid===f.id).length+' '+t.cands+(f.dp?' · '+f.dp+' '+t.dpx:'')+(f.warn?' ⚠ '+t.warn:''):f.st==='err'?esc(t[f.err]||f.err):'…'}</span>${f.st==='err'?`<button data-r="${f.id}">${t.retry}</button>`:''}</div>`).join('');
  $('dp').hidden=!dg.length;$('dp').innerHTML=dg.length?`<b>${t.dup}</b>`+dg.map((g,i)=>`<div class="f"><span style="flex:1">${g.map(id=>esc((S.c.find(c=>c.id===id)||{}).name)).join(' ⇄ ')}</span><button data-m="${i}">${t.merge}</button></div>`).join(''):'';
  $('rs').hidden=!S.c.length;$('q').placeholder=t.q;$('add').textContent=t.add;$('del').textContent=t.del;$('exs').textContent=t.exs;$('exa').textContent=t.exa;$('rn').textContent=t.note;$('del').disabled=$('exs').disabled=!S.sel.size;
  $('th').innerHTML='<tr><th></th>'+t.cols.map((c,i)=>`<th data-s="${i&&i<10?K[i-1]:''}">${c}${S.sort===K[i-1]?(S.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';opts();tbl();S.dg=dg;if(S.ready)touch()}
